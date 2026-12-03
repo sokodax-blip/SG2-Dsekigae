@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SG-2-D席替え</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--sub:#6b7280;--ac:#2563eb;--ac2:#dbeafe;--bd:#c4cad4;--ok:#16a34a;--acx:#fff;--sel:#d97706}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1216;--card:#262c36;--tx:#f5f7fa;--sub:#c0c8d4;--ac:#7db3ff;--ac2:#1d3f78;--bd:#566073;--acx:#0b1220;--sel:#fbbf24}}
+:root[data-theme="dark"]{--bg:#0f1216;--card:#262c36;--tx:#f5f7fa;--sub:#c0c8d4;--ac:#7db3ff;--ac2:#1d3f78;--bd:#566073;--acx:#0b1220;--sel:#fbbf24}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Hiragino Sans","Noto Sans JP",sans-serif;padding:12px 20px;height:100%;display:flex;flex-direction:column;overflow:hidden}
+#v1:not(.hide){display:flex;flex-direction:column;flex:1;min-height:0}
+#v2{flex:1;min-height:0;overflow:auto}
+h1{font-size:20px;margin:4px 0 10px;text-align:center}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1}
+button{font:inherit;padding:10px 12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;cursor:pointer}
+button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:700}
+button.on{background:var(--ac2);border-color:var(--ac);font-weight:700;box-shadow:inset 0 0 0 2px var(--ac)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.row button{flex:1;min-width:110px}
+.board{text-align:center;background:var(--ac2);border:1px solid var(--ac);border-radius:8px;padding:6px;font-size:13px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(5,1fr);gap:10px;flex:1;min-height:0}
+.c{min-height:0;background:var(--card);border:2px solid var(--bd);border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(18px,4.5vmin,48px);color:var(--sub);text-align:center}
+.c.s{color:var(--tx);border-color:var(--ac)}
+.c.cur{background:var(--ac);color:var(--acx);border-color:var(--ac);box-shadow:0 0 0 4px var(--ac2),0 0 0 6px var(--ac);animation:pop .4s}
+.c.sel{outline:5px solid var(--sel);outline-offset:1px;background:var(--ac2);color:var(--tx)}
+.c.mv{cursor:pointer}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.msg{font-size:17px;color:var(--sub);text-align:center;min-height:24px;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 8px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:5px 4px;border-bottom:1px solid var(--bd);text-align:center;white-space:nowrap}
+select{font:inherit;padding:5px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:6px}
+.rl{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd);font-size:14px}
+.hide{display:none}
+#ov:not(.hide),#ov2:not(.hide){position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:20;padding:20px}
+.ovb{background:var(--card);border:2px solid var(--bd);border-radius:14px;padding:16px;max-width:640px;width:100%;max-height:100%;overflow:auto}
+.ovb h2{font-size:17px;margin:0 0 4px;text-align:center}
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}
+.chips button{padding:12px 2px}
+</style>
+</head>
+<body>
+<h1 style="user-select:none">SG-2-D席替え</h1>
+<div class="tabs hide" id="tabs"><button id="t1" class="on">席替え</button><button id="t2">管理者</button></div>
+
+<div id="v1">
+  <div class="board" id="ttl" style="user-select:none;-webkit-user-select:none">前（黒板）</div>
+  <div class="grid" id="grid"></div>
+  <div class="msg" id="msg">「席替えする」を押してください</div>
+  <div class="row">
+    <button class="p" id="bGen">席替えする</button>
+    <button id="bNext" disabled>次の人を発表</button>
+    <button id="bSet">設定</button>
+    <button id="bRestore" disabled>前回の配置を復元</button>
+    <button id="bOut">結果を出力</button>
+  </div>
+</div>
+
+<div id="ov" class="hide"><div class="ovb"><h2>設定：前の方希望者</h2><div class="msg">タップで選択（青＝前希望）。次の席替えから反映されます</div><div class="msg" id="fc"></div><div class="chips" id="chips"></div><div class="row"><button class="p" id="bClose">閉じる</button></div></div></div>
+
+<div id="ov2" class="hide"><div class="ovb"><h2>席替え結果</h2><div class="wrap" style="margin:10px 0"><table id="otbl"></table></div><div class="row"><button class="p" id="bCopy">コピー</button><button id="bCsv">CSV保存</button><button id="bClose2">閉じる</button></div></div></div>
+
+<div id="v2" class="hide">
+  <div id="lock" class="card"><h2>管理者ログイン</h2><div class="row"><input id="pin" type="password" placeholder="パスコード" style="flex:2;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)"><button class="p" id="bLogin">開く</button></div></div>
+  <div id="admin" class="hide">
+    <div class="card"><h2>個別設定</h2>
+      <div class="wrap"><table id="tbl"></table></div></div>
+    <div class="card"><h2>隣り・離れる設定</h2>
+      <div class="row"><select id="ra"></select><select id="rt"><option value="near">と隣り</option><option value="far">と離れる</option></select><select id="rb"></select><button class="p" id="bAdd" style="flex:0">追加</button></div>
+      <div id="rules"></div></div>
+    <div class="row"><button id="bReset">設定をリセット</button></div>
+  </div>
+</div>
+
+<script>
+const N=["池田","石川","上村","大江","大墨","片岡","北口","北野","木村","幸田","小西","城谷","神藤","杉田","田中","玉城","辻あ","辻け","津田","仲西","仲野","西原","西村","藤井","本田","前田","松家","山葭","湯川","吉松"];
+const R=5,C=6,PIN="1234",FRONT_ROWS=2;
+let S={front:Array(30).fill(false),row:Array(30).fill(0),col:Array(30).fill(0),seat:Array(30).fill(-1),rules:[]};
+try{const t=localStorage.getItem("sg2d");if(t)S=JSON.parse(t)}catch(e){}
+if(!Array.isArray(S.row)||S.row.length!==30)S.row=Array(30).fill(0);
+function save(){try{localStorage.setItem("sg2d",JSON.stringify(S))}catch(e){}}
+let seatOf=null,shown=0,studentAt=Array(30).fill(-1);
+const $=id=>document.getElementById(id);
+const order=[];for(let i=0;i<30;i++)order.push(i); // 左上から右へ、次の行へ
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function cost(p){let v=0;
+  for(let s=0;s<30;s++){const r=Math.floor(p[s]/C),c=p[s]%C;
+    if(S.front[s]&&r>=FRONT_ROWS)v++;
+    if(S.row[s]&&r!==S.row[s]-1)v++;
+    if(S.col[s]&&c!==S.col[s]-1)v++;
+    if(S.seat[s]>=0&&p[s]!==S.seat[s])v++;}
+  for(const q of S.rules){const a=p[q.a],b=p[q.b],dr=Math.abs(Math.floor(a/C)-Math.floor(b/C)),dc=Math.abs(a%C-b%C);
+    if(q.t==="near"&&!(dr===0&&dc===1))v++;
+    if(q.t==="far"&&Math.max(dr,dc)<=1)v++;}
+  return v}
+function attempt(){
+  const free=new Set([...Array(30).keys()]),p=Array(30).fill(-1);
+  const ids=[...Array(30).keys()];
+  const pri=i=>S.seat[i]>=0?0:(S.row[i]&&S.col[i])?1:(S.row[i]||S.col[i])?2:S.front[i]?3:4;
+  shuffle(ids).sort((x,y)=>pri(x)-pri(y));
+  for(const i of ids){
+    let cand=[...free];
+    if(S.seat[i]>=0&&free.has(S.seat[i]))cand=[S.seat[i]];
+    else{
+      if(S.row[i]){const f=cand.filter(s=>Math.floor(s/C)===S.row[i]-1);if(f.length)cand=f}
+      if(S.col[i]){const f=cand.filter(s=>s%C===S.col[i]-1);if(f.length)cand=f}
+      if(S.front[i]){const f=cand.filter(s=>Math.floor(s/C)<FRONT_ROWS);if(f.length)cand=f}
+    }
+    const s=cand[Math.floor(Math.random()*cand.length)];
+    p[i]=s;free.delete(s);}
+  return p}
+function generate(){
+  let best=null,bc=1e9;
+  for(let k=0;k<6000;k++){const p=attempt(),c=cost(p);if(c<bc){bc=c;best=p;if(c===0)break}}
+  seatOf=best;studentAt=Array(30).fill(-1);best.forEach((s,i)=>studentAt[s]=i);
+  shown=0;sel=-1;render();saveState();updRestore();
+  $("bNext").disabled=false;
+  $("msg").textContent=bc===0?"席が決まりました。1人ずつ発表します":"条件を満たせない設定が"+bc+"件あります（もう一度押すと再抽選）";
+}
+function render(){
+  const g=$("grid");g.innerHTML="";
+  const rank=Array(30);order.forEach((s,i)=>rank[s]=i);
+  for(let s=0;s<30;s++){
+    const d=document.createElement("div");d.className="c";
+    if(seatOf&&rank[s]<shown){d.textContent=N[studentAt[s]];d.classList.add("s");if(rank[s]===shown-1&&shown<30)d.classList.add("cur")}
+    else d.textContent="？";
+    if(seatOf&&shown>=30){d.classList.add("mv");d.onclick=()=>pick(s);if(s===sel)d.classList.add("sel")}
+    g.appendChild(d)}
+}
+$("bGen").onclick=generate;
+$("bNext").onclick=()=>{if(!seatOf||shown>=30)return;shown++;render();saveState();
+  const s=order[shown-1];$("msg").textContent=N[studentAt[s]]+" さん：前から"+(Math.floor(s/C)+1)+"行目、左から"+(s%C+1)+"列目";
+  if(shown>=30)$("msg").textContent+="（全員発表）。席を2つタップすると入れ替えできます"};
+
+// tabs
+$("t1").onclick=()=>{$("tabs").classList.add("hide");$("v1").classList.remove("hide");$("v2").classList.add("hide");$("t1").classList.add("on");$("t2").classList.remove("on")};
+$("t2").onclick=()=>{$("v2").classList.remove("hide");$("v1").classList.add("hide");$("t2").classList.add("on");$("t1").classList.remove("on")};
+$("bLogin").onclick=()=>{if($("pin").value===PIN){$("lock").classList.add("hide");$("admin").classList.remove("hide");buildAdmin()}else alert("パスコードが違います")};
+
+function opts(sel,arr,cur){return arr.map(([v,t])=>`<option value="${v}"${v==cur?" selected":""}>${t}</option>`).join("")}
+function buildAdmin(){
+  const seatOpts=[[-1,"なし"]];for(let r=0;r<R;r++)for(let c=0;c<C;c++)seatOpts.push([r*C+c,(r+1)+"行"+(c+1)+"列"]);
+  const colOpts=[[0,"なし"],...[1,2,3,4,5,6].map(x=>[x,x+"列目"])];
+  const rowOpts=[[0,"なし"],...[1,2,3,4,5].map(x=>[x,x+"行目"])];
+  let h="<tr><th>名前</th><th>前希望</th><th>横列固定</th><th>縦列固定</th><th>席固定</th></tr>";
+  N.forEach((n,i)=>{h+=`<tr><td>${i+1} ${n}</td><td><input type="checkbox" data-k="f" data-i="${i}"${S.front[i]?" checked":""}></td><td><select data-k="r" data-i="${i}">${opts("",rowOpts,S.row[i])}</select></td><td><select data-k="c" data-i="${i}">${opts("",colOpts,S.col[i])}</select></td><td><select data-k="s" data-i="${i}">${opts("",seatOpts,S.seat[i])}</select></td></tr>`});
+  $("tbl").innerHTML=h;
+  $("tbl").querySelectorAll("[data-k]").forEach(e=>e.onchange=()=>{const i=+e.dataset.i,k=e.dataset.k;
+    if(k==="f")S.front[i]=e.checked;else if(k==="r")S.row[i]=+e.value;else if(k==="c")S.col[i]=+e.value;else S.seat[i]=+e.value;save()});
+  const so=N.map((n,i)=>[i,n]);$("ra").innerHTML=opts("",so,0);$("rb").innerHTML=opts("",so,1);
+  buildRules()}
+function buildRules(){
+  $("rules").innerHTML=S.rules.length?"":'<div class="msg">設定なし</div>';
+  S.rules.forEach((q,k)=>{const d=document.createElement("div");d.className="rl";
+    d.innerHTML=`<span>${N[q.a]} ${q.t==="near"?"と隣り":"と離れる"} ${N[q.b]}</span><button>削除</button>`;
+    d.querySelector("button").onclick=()=>{S.rules.splice(k,1);save();buildRules()};$("rules").appendChild(d)})}
+$("bAdd").onclick=()=>{const a=+$("ra").value,b=+$("rb").value;if(a===b){alert("別の人を選んでください");return}
+  S.rules.push({a,b,t:$("rt").value});save();buildRules()};
+$("bReset").onclick=()=>{if(confirm("設定をすべてリセットしますか？")){S={front:Array(30).fill(false),row:Array(30).fill(0),col:Array(30).fill(0),seat:Array(30).fill(-1),rules:[]};save();buildAdmin()}};
+function cnt(){const n=S.front.filter(Boolean).length;$("fc").textContent="前希望 "+n+"人"+(n>FRONT_ROWS*C?"（前"+FRONT_ROWS+"行は"+FRONT_ROWS*C+"席のため入りきりません）":"")}
+function buildChips(){const c=$("chips");c.innerHTML="";N.forEach((n,i)=>{const b=document.createElement("button");b.textContent=n;if(S.front[i])b.classList.add("on");
+  b.onclick=()=>{S.front[i]=!S.front[i];b.classList.toggle("on",S.front[i]);save();cnt()};c.appendChild(b)})}
+$("bSet").onclick=()=>{buildChips();cnt();$("ov").classList.remove("hide")};
+$("bClose").onclick=()=>{$("ov").classList.add("hide");if(!$("admin").classList.contains("hide"))buildAdmin()};
+let sel=-1;
+function pick(s){
+  if(sel<0){sel=s;$("msg").textContent=N[studentAt[s]]+" さんを選択中。入れ替える席をタップ"}
+  else if(sel===s){sel=-1;$("msg").textContent="選択を解除しました"}
+  else{const a=studentAt[sel],b=studentAt[s];studentAt[sel]=b;studentAt[s]=a;seatOf[a]=s;seatOf[b]=sel;$("msg").textContent=N[a]+" と "+N[b]+" を入れ替えました";sel=-1}
+  render();saveState()}
+function readState(){try{const t=JSON.parse(localStorage.getItem("sg2d_state")||"null");
+  if(t&&Array.isArray(t.studentAt)&&t.studentAt.length===30&&t.studentAt.every(v=>Number.isInteger(v)&&v>=0&&v<30)&&new Set(t.studentAt).size===30&&Number.isInteger(t.shown))return t}catch(e){}return null}
+function saveState(){try{if(seatOf)localStorage.setItem("sg2d_state",JSON.stringify({studentAt,shown}))}catch(e){}}
+function updRestore(){$("bRestore").disabled=!readState()}
+$("bRestore").onclick=()=>{const t=readState();if(!t)return;
+  studentAt=t.studentAt.slice();seatOf=Array(30);studentAt.forEach((st,s)=>seatOf[st]=s);
+  shown=Math.max(0,Math.min(30,t.shown));sel=-1;render();$("bNext").disabled=false;
+  $("msg").textContent=shown<30?"前回の配置を復元しました（発表途中："+shown+"人目まで）":"前回の席替え結果を復元しました。席をタップすると入れ替えできます"};
+function resultRows(){const r=[];for(let s=0;s<30;s++){const i=studentAt[s];r.push([(Math.floor(s/C)+1)+"行"+(s%C+1)+"列",i+1,N[i]])}return r}
+$("bOut").onclick=()=>{if(!seatOf||shown<30){alert("全員の発表が終わると出力できます");return}
+  $("otbl").innerHTML="<tr><th>場所</th><th>出席番号</th><th>名前</th></tr>"+resultRows().map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+  $("ov2").classList.remove("hide")};
+$("bClose2").onclick=()=>$("ov2").classList.add("hide");
+$("bCopy").onclick=()=>{const t=["場所\t出席番号\t名前",...resultRows().map(r=>r.join("\t"))].join("\n");
+  const ok=()=>alert("コピーしました");
+  const fb=()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");ok()}catch(e){alert("コピーできませんでした")}a.remove()};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb()};
+$("bCsv").onclick=()=>{const t="\uFEFF"+["場所,出席番号,名前",...resultRows().map(r=>r.join(","))].join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv;charset=utf-8"}));a.download="席替え結果.csv";document.body.appendChild(a);a.click();a.remove()};
+let tapN=0,tapT;
+$("ttl").onclick=()=>{tapN++;clearTimeout(tapT);tapT=setTimeout(()=>tapN=0,1500);if(tapN>=5){tapN=0;$("tabs").classList.remove("hide");$("t2").click()}};
+render();updRestore();
+// ダブルタップ拡大の防止（iOS Safari用の保険）
+let lastTE=0;
+document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTE<350&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))e.preventDefault();lastTE=n},{passive:false});
+</script>
+</body>
+</html>
